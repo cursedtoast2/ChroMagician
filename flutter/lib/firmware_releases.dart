@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'desktop_paths.dart';
 import 'firmware.dart';
 import 'releases.dart';
 
@@ -203,7 +204,7 @@ Future<FirmwareBundle> firmwareToolConfiguration({String? directory}) async {
   final root = Directory(
     directory ??
         Platform.environment['CHROMATIC_FIRMWARE_DIR'] ??
-        p.join(p.dirname(Platform.resolvedExecutable), 'firmware'),
+        p.join(desktopResources, 'firmware'),
   ).absolute;
   final manifest = File(p.join(root.path, 'manifest.json'));
   final tools = <String, List<String>>{

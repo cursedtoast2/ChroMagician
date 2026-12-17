@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import 'app.dart';
@@ -44,7 +45,7 @@ Future<void> main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(acknowledgeAppUpdate());
     });
-    if (updates != null) unawaited(updates.check());
+    if (updates != null) unawaited(updates.check(checkApp: !Platform.isMacOS));
     unawaited(controller.startDiscovery());
   } on Object catch (error) {
     runApp(

@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'desktop_paths.dart';
+
 typedef BackendEvent = Map<String, dynamic>;
 
 class BackendFailure implements Exception {
@@ -267,11 +269,7 @@ class ProcessBackend extends CartBackend {
     final name = Platform.isWindows
         ? 'chromatic-backup.exe'
         : 'chromatic-backup';
-    final packaged = p.join(
-      p.dirname(Platform.resolvedExecutable),
-      'libexec',
-      name,
-    );
+    final packaged = p.join(desktopHelpers, name);
     if (File(packaged).existsSync()) return packaged;
     final development = p.normalize(
       p.join(Directory.current.path, '..', 'target', 'release', name),

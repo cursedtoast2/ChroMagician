@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'backend.dart';
+import 'desktop_paths.dart';
 
 class FirmwareFailure implements Exception {
   const FirmwareFailure(this.message);
@@ -37,7 +38,7 @@ class FirmwareBundle {
     final root = Directory(
       directory ??
           Platform.environment['CHROMATIC_FIRMWARE_DIR'] ??
-          p.join(p.dirname(Platform.resolvedExecutable), 'firmware'),
+          p.join(desktopResources, 'firmware'),
     );
     final file = File(p.join(root.path, 'manifest.json'));
     if (!await file.exists()) {

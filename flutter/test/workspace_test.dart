@@ -318,7 +318,7 @@ void main() {
       final scan = c.refreshDevices();
       await tester.pump();
       await tester.pump();
-      expect(find.text('Loading'), findsOneWidget);
+      expect(find.text('Enable C. MAGICIAN'), findsOneWidget);
       expect(find.text('Your next adventure'), findsNothing);
       expect(find.byType(TextButton), findsNothing);
       header.add({'event': 'cartridge_inspected', 'cartridge': crystal});
