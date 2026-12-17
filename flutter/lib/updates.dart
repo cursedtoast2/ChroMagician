@@ -30,7 +30,7 @@ class ReleaseUpdates extends ChangeNotifier {
   }
 
   File get _preferences => File(p.join(client.cache.path, 'preferences.json'));
-  Future<void> check() async {
+  Future<void> check({bool checkApp = true}) async {
     String? ignored;
     try {
       ignored =
@@ -41,6 +41,7 @@ class ReleaseUpdates extends ChangeNotifier {
     }
     await Future.wait([
       (() async {
+        if (!checkApp) return;
         try {
           final release = await client.latest(appRepository);
           final installed = releaseVersion(appVersion);

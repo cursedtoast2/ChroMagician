@@ -29,6 +29,16 @@ class FakeFileSelector extends FileSelectorPlatform {
   }
 
   @override
+  Future<List<XFile>> openFiles({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    final file = await openFile(confirmButtonText: confirmButtonText);
+    return [?file];
+  }
+
+  @override
   Future<FileSaveLocation?> getSaveLocation({
     List<XTypeGroup>? acceptedTypeGroups,
     SaveDialogOptions options = const SaveDialogOptions(),

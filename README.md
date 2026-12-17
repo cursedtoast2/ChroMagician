@@ -20,7 +20,29 @@ Download an installer from [Releases](https://github.com/cursedtoast2/ChroMagici
 
 Portable packages are also available. Flashing tools and their runtimes are included.
 
-Run [ModRetro's MRUpdater](https://support.modretro.com/en_us/chromatic-firmware-updater-ryhoYnzCx) and complete its USB setup, then close it before opening ChroMagician.
+On Windows and Linux, run [ModRetro's MRUpdater](https://support.modretro.com/en_us/chromatic-firmware-updater-ryhoYnzCx) and complete its USB setup, then close it before opening ChroMagician.
+
+## Build on macOS
+
+Use macOS 12 or newer with Xcode, Flutter 3.44.6, stable Rust, Python 3 and CMake.
+Open Xcode once to finish its setup. From the repository root, run
+
+```sh
+cd flutter
+flutter pub get
+dart run tool/build_desktop.dart
+open build/macos/Build/Products/Release/ChroMagician.app
+```
+
+The first build downloads checksum-pinned tools and sources. It builds for the
+Mac's native architecture and bundles the Rust backend, esptool, openFPGALoader
+and libusb. You can move the resulting app to Applications. The app is signed
+locally with an ad hoc signature. To update it, rebuild from the newer source.
+Firmware updates remain available in the app.
+
+Run `sh test/macos_bundle_smoke.sh` from `flutter/` to check a relocated copy
+and scan for USB devices without writing to a handheld. The build also saves
+the tool sources and recipe in `.dart_tool/ChroMagician-macos-tools-sources.tar.gz`.
 
 ## Connect your Chromatic
 

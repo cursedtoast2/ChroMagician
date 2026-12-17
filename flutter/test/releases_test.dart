@@ -161,6 +161,16 @@ void main() {
     },
   );
 
+  test('manual app updates still allow firmware checks', () async {
+    transport.list(appRepository, [releaseJson('v1.1.0')]);
+    transport.list(firmwareRepository, [releaseJson('v1.2.0')]);
+    final updates = ReleaseUpdates(client, '1.0.0');
+    addTearDown(updates.dispose);
+    await updates.check(checkApp: false);
+    expect(updates.appUpdate, isNull);
+    expect(updates.firmware?.tag, 'v1.2.0');
+  });
+
   test(
     'ignore persists per app release, newer releases still prompt',
     () async {

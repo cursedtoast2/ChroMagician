@@ -8,6 +8,16 @@ pub use sd::{SdEntry, SdOperation, SdStatus, list_sd_on_port, sd_files};
 mod protocol;
 mod rom;
 
+#[cfg(all(test, target_os = "macos"))]
+mod macos_test_port;
+#[cfg(all(test, target_os = "macos"))]
+use macos_test_port::test_ports;
+
+#[cfg(all(test, unix, not(target_os = "macos")))]
+fn test_ports() -> (serialport::TTYPort, serialport::TTYPort) {
+    serialport::TTYPort::pair().unwrap()
+}
+
 pub use flash::{
     FLASH_PROFILES, InspectedCartridge, RomWriteEvent, RomWriteRequest, RomWriteResult,
     inspect_cartridge, probe_flash, watch_cartridge, watch_device, write_rom,
@@ -289,7 +299,11 @@ fn write_upload(port: &mut dyn SerialPort, bytes: &[u8]) -> Result<(), BackupErr
 ///
 /// Returns a serial-platform error when the operating system cannot enumerate ports.
 pub fn discover_ports() -> Result<Vec<String>, BackupError> {
-    let mut matches = serialport::available_ports()?
+    Ok(chromatic_ports(serialport::available_ports()?))
+}
+
+fn chromatic_ports(ports: Vec<serialport::SerialPortInfo>) -> Vec<String> {
+    let mut matches = ports
         .into_iter()
         .filter_map(|port| match port.port_type {
             SerialPortType::UsbPort(info) if info.vid == USB_VID && info.pid == USB_PID => {
@@ -298,8 +312,12 @@ pub fn discover_ports() -> Result<Vec<String>, BackupError> {
             _ => None,
         })
         .collect::<Vec<_>>();
+    // IOKit exposes both dial-in (tty) and callout (cu) paths for each device.
+    // Only the callout port is appropriate for initiating a connection.
+    #[cfg(target_os = "macos")]
+    matches.retain(|name| name.starts_with("/dev/cu."));
     matches.sort();
-    Ok(matches)
+    matches
 }
 
 /// Back up a cartridge while reporting structured progress through `on_event`.
@@ -1203,6 +1221,31 @@ fn sync_parent(path: &Path) -> Result<(), BackupError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn discovers_one_callout_per_chromatic() {
+        let port = |name: &str, pid| serialport::SerialPortInfo {
+            port_name: name.into(),
+            port_type: SerialPortType::UsbPort(serialport::UsbPortInfo {
+                vid: USB_VID,
+                pid,
+                serial_number: None,
+                manufacturer: None,
+                product: None,
+            }),
+        };
+        assert_eq!(
+            chromatic_ports(vec![
+                port("/dev/tty.usbmodem2", USB_PID),
+                port("/dev/cu.usbmodem2", USB_PID),
+                port("/dev/cu.unrelated", 0),
+                port("/dev/cu.usbmodem1", USB_PID),
+                port("/dev/tty.usbmodem1", USB_PID),
+            ]),
+            ["/dev/cu.usbmodem1", "/dev/cu.usbmodem2"]
+        );
+    }
 
     #[test]
     fn title_is_decoded_and_trimmed() {

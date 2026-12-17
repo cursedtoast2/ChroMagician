@@ -37,6 +37,8 @@ Future<void> main(List<String> arguments) async {
   if (Platform.isLinux) {
     firmwareDirectory = p.join(app, '.dart_tool', 'linux-tools');
   }
+  final macArch = Abi.current() == Abi.macosArm64 ? 'arm64' : 'x86_64';
+  final buildMacTools = Platform.isMacOS && firmwareDirectory == null;
   if (Platform.isWindows) {
     firmwareDirectory ??= p.join(app, '.dart_tool', 'windows-tools');
     final manifest = File(p.join(firmwareDirectory, 'manifest.json'));
@@ -99,6 +101,10 @@ Future<void> main(List<String> arguments) async {
       firmwareDirectory!,
     ], app);
   }
+  if (buildMacTools) {
+    await run('python3', ['tool/package_macos_tools.py'], app);
+    firmwareDirectory = p.join(app, '.dart_tool', 'macos-tools-$macArch');
+  }
   final cargoHome =
       Platform.environment['CARGO_HOME'] ??
       p.join(
@@ -117,15 +123,26 @@ Future<void> main(List<String> arguments) async {
     'cargo',
     ['build', '--release', '--locked'],
     workspace,
-    environment: {'CARGO_ENCODED_RUSTFLAGS': rustFlags.join('\u001f')},
+    environment: {
+      'CARGO_ENCODED_RUSTFLAGS': rustFlags.join('\u001f'),
+      if (Platform.isMacOS) 'MACOSX_DEPLOYMENT_TARGET': '12.0',
+    },
   );
-  await run('flutter', [
-    'build',
-    platform,
-    '--release',
-    if (Platform.isLinux) '--config-only',
-    if (catalogUrl != null) '--dart-define=CHROMATIC_CATALOG_URL=$catalogUrl',
-  ], app);
+  await run(
+    'flutter',
+    [
+      'build',
+      platform,
+      '--release',
+      if (Platform.isLinux) '--config-only',
+      if (catalogUrl != null) '--dart-define=CHROMATIC_CATALOG_URL=$catalogUrl',
+    ],
+    app,
+    environment: {
+      // Match the native Cargo binary and flashing tools, including on Xcode 27.
+      if (Platform.isMacOS) 'FLUTTER_XCODE_ARCHS': macArch,
+    },
+  );
   final arch = [Abi.linuxArm64, Abi.windowsArm64].contains(Abi.current())
       ? 'arm64'
       : 'x64';
@@ -139,12 +156,12 @@ Future<void> main(List<String> arguments) async {
       'Build',
       'Products',
       'Release',
-      'chromatic_pc_backup.app',
-      'Contents',
-      'MacOS',
+      'ChroMagician.app',
     ),
   };
-  var directory = installedDirectory;
+  var directory = Platform.isMacOS
+      ? p.join(installedDirectory, 'Contents', 'Resources')
+      : installedDirectory;
   if (Platform.isLinux) {
     final staging = Directory(p.join(app, '.dart_tool', 'desktop-stage'));
     if (staging.existsSync()) await staging.delete(recursive: true);
@@ -162,7 +179,9 @@ Future<void> main(List<String> arguments) async {
   }
   final name = Platform.isWindows ? 'chromatic-backup.exe' : 'chromatic-backup';
   final libexec = await Directory(
-    p.join(directory, 'libexec'),
+    Platform.isMacOS
+        ? p.join(installedDirectory, 'Contents', 'Helpers')
+        : p.join(directory, 'libexec'),
   ).create(recursive: true);
   final binary = await File(
     p.join(workspace, 'target', 'release', name),
@@ -211,9 +230,23 @@ Future<void> main(List<String> arguments) async {
   if (Platform.isLinux) {
     await publishBundle(Directory(directory), Directory(installedDirectory));
   }
+  if (Platform.isMacOS) {
+    for (final file in ['LICENSE', 'NOTICE']) {
+      await File(p.join(workspace, file)).copy(p.join(directory, file));
+    }
+    // Xcode signs before the helper, firmware tools and catalog are added.
+    await run('codesign', ['--force', '--sign', '-', binary.path], app);
+    await run('codesign', ['--force', '--sign', '-', installedDirectory], app);
+    await run('codesign', [
+      '--verify',
+      '--deep',
+      '--strict',
+      installedDirectory,
+    ], app);
+  }
   await settings.parent.create(recursive: true);
   await settings.writeAsString(
-    '${const JsonEncoder.withIndent('  ').convert({'catalog_directory': catalogDirectory == null ? null : Directory(catalogDirectory).absolute.path, 'catalog_url': catalogUrl, 'firmware_directory': firmwareDirectory == null ? null : Directory(firmwareDirectory).absolute.path})}\n',
+    '${const JsonEncoder.withIndent('  ').convert({'catalog_directory': catalogDirectory == null ? null : Directory(catalogDirectory).absolute.path, 'catalog_url': catalogUrl, 'firmware_directory': firmwareDirectory == null || buildMacTools ? null : Directory(firmwareDirectory).absolute.path})}\n',
   );
   stdout.writeln('Updated application: $installedDirectory');
 }

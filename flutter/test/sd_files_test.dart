@@ -24,6 +24,7 @@ void main() {
         final backend = FakeBackend();
         final c = CartController(backend)
           ..port = '/dev/ttyTEST'
+          ..pcModeEnabled = true
           ..sdPresent = true
           ..showingSd = true
           ..sdEntries = [entries.first];
@@ -148,6 +149,7 @@ void main() {
       final backend = FakeBackend()..transfer = () => stream.stream;
       final c = CartController(backend)
         ..port = '/dev/ttyTEST'
+        ..pcModeEnabled = true
         ..sdPresent = true
         ..showingSd = true;
       addTearDown(c.dispose);
@@ -183,6 +185,12 @@ void main() {
       await stream.close();
       await tester.pumpAndSettle();
       expect(c.finished, true);
+      expect(c.sdEntries, entries);
+      await tester.scrollUntilVisible(
+        find.text('ボンバーマン.gbc'),
+        60,
+        scrollable: find.byType(Scrollable),
+      );
       expect(find.text('ボンバーマン.gbc'), findsOneWidget);
     },
   );
@@ -190,6 +198,10 @@ void main() {
   testWidgets('an SD picker cannot authorize a reconnected device', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(820, 660);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final previous = FileSelectorPlatform.instance;
     addTearDown(() => FileSelectorPlatform.instance = previous);
     final picker = FakeFileSelector();
@@ -197,6 +209,7 @@ void main() {
     final backend = FakeBackend();
     final c = CartController(backend)
       ..port = '/dev/ttyTEST'
+      ..pcModeEnabled = true
       ..sdPresent = true
       ..showingSd = true;
     addTearDown(c.dispose);
@@ -233,6 +246,7 @@ void main() {
         );
       final c = CartController(backend)
         ..port = '/dev/ttyTEST'
+        ..pcModeEnabled = true
         ..sdPresent = true
         ..showingSd = true
         ..sdEntries = entries;
@@ -263,6 +277,7 @@ void main() {
       final backend = FakeBackend();
       final c = CartController(backend)
         ..port = '/dev/ttyTEST'
+        ..pcModeEnabled = true
         ..sdPresent = true
         ..showingSd = true
         ..sdDirectory = '/CHROMATIC'
